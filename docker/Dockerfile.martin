@@ -1,0 +1,42 @@
+# Build stage for Martin
+# Martin and deps (e.g. time-*) require Rust 1.88+, edition2024, resolver "3"
+FROM rust:1.88 as builder
+
+WORKDIR /build
+
+# Martin build script runs npm install for martin-ui — need Node.js 20.19+ (Vite)
+# Use NodeSource for Node 22 (Debian's nodejs is too old)
+RUN apt-get update && apt-get install -y curl ca-certificates && \
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+    apt-get install -y nodejs && \
+    rm -rf /var/lib/apt/lists/*
+
+# Download and build Martin
+RUN git clone https://github.com/maplibre/martin.git . && \
+    cargo build --release
+
+# Runtime stage
+FROM debian:bookworm-slim
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    ca-certificates \
+    libfreetype6 \
+    libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy Martin binary from builder
+COPY --from=builder /build/target/release/martin /usr/local/bin/martin
+
+# Create app directory
+WORKDIR /app
+
+# Expose port
+EXPOSE 3001
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:3001/catalog || exit 1
+
+# Run Martin
+CMD ["martin", "--config", "/app/config.yaml"]

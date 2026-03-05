@@ -1,0 +1,73 @@
+# =============================================================================
+# Docker Compose - CAR Viewer (Martin + Frontend)
+# Martin = servidor de tiles vetoriais | Frontend = React + Leaflet
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # Martin Vector Tile Server
+  # Servidor em Rust que lê PostGIS e serve tiles MVT em tempo real
+  # Endpoints: /catalog (lista fontes), /dm_car/{z}/{x}/{y}.pbf (tiles)
+  # ---------------------------------------------------------------------------
+  martin:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.martin
+    container_name: car-viewer-martin
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      RUST_LOG: "martin=info,actix_web=info"
+    ports:
+      - "3001:3001"
+    volumes:
+      # Monta o arquivo de configuração YAML no container
+      - ./docker/martin-config.yaml:/app/config.yaml:ro
+    networks:
+      - car-viewer-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/catalog"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ---------------------------------------------------------------------------
+  # Frontend (React + Vite + Leaflet)
+  # Consome os tiles do Martin via martinUrl (localhost:3001)
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: car-viewer-frontend
+    environment:
+      VITE_API_URL: "http://localhost:3001"
+      VITE_MARTIN_URL: "http://localhost:3001"
+      NODE_ENV: development
+      CAR_DATABASE_URL: ${CAR_DATABASE_URL:-${DATABASE_URL}}
+    ports:
+      - "5173:5173"
+      - "3000:3000"
+    volumes:
+      - ./client:/app/client
+      - ./server:/app/server
+      - ./shared:/app/shared
+      - ./drizzle:/app/drizzle
+      - node_modules:/app/node_modules
+    depends_on:
+      - martin
+    networks:
+      - car-viewer-network
+    restart: unless-stopped
+
+volumes:
+  node_modules:
+    driver: local
+
+networks:
+  car-viewer-network:
+    driver: bridge

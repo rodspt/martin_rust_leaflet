@@ -1,0 +1,67 @@
+# =============================================================================
+# Martin Vector Tile Server - Configuração YAML
+# Martin é um servidor de tiles vetoriais (MVT) que lê PostGIS e serve tiles em tempo real
+# Documentação: https://maplibre.org/martin/
+# =============================================================================
+
+# Endereço e porta em que o Martin escuta (0.0.0.0 = todas as interfaces)
+listen_addresses: "0.0.0.0:3001"
+
+# Número de workers para processar requisições em paralelo
+worker_processes: 4
+
+# Cache em memória (MB) para tiles já gerados (reduz carga no banco)
+cache_size_mb: 512
+# Cache dedicado para tiles (metade do total por padrão; explícito para priorizar)
+tile_cache_size_mb: 384
+
+# Compressão: brotli = tiles menores (menos banda), gzip = mais rápido para gerar
+preferred_encoding: brotli
+
+# Configuração CORS - permite que o frontend em outro domínio/porta acesse os tiles
+cors:
+  origin: ["*"]   # Aceita requisições de qualquer origem
+  max_age: null   # Sem cache de preflight
+
+# Configuração do PostgreSQL (Martin usa PostGIS para gerar tiles)
+postgres:
+  # String de conexão - usa variável de ambiente DATABASE_URL
+  connection_string: "${DATABASE_URL}"
+
+  # SRID padrão para geometrias (4326 = WGS84, lat/long)
+  default_srid: 4326
+
+  # Pool de conexões com o banco
+  pool_size: 20
+
+  # Desabilita auto-descoberta de funções (evita erro com comentários não-JSON)
+  auto_publish:
+    functions:
+      from_schemas: [__no_functions__]
+
+  # Função com filtro por cod_imovel (query param)
+  # URL: /dm_car_filtrado/{z}/{x}/{y}.pbf?cod_imovel=XXX
+  functions:
+    dm_car_filtrado:
+      schema: dw
+      function: tile_dm_car_filtrado
+      minzoom: 0
+      maxzoom: 18
+      bounds: [-180.0, -90.0, 180.0, 90.0]
+
+  # Tabelas que serão servidas como tiles
+  tables:
+    # ID da fonte no Martin - usado na URL: /dm_car/{z}/{x}/{y}.pbf
+    dm_car:
+      schema: dw
+      table: dm_car
+      geometry_column: geom
+      id_column: id
+      srid: 4326
+      extent: 4096
+      buffer: 64
+      clip_geom: true
+      properties:
+        id: int8
+        cod_imovel: text
+        num_area_i: float8

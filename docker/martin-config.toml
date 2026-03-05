@@ -1,0 +1,68 @@
+# Martin Vector Tile Server Configuration
+# Para uso com Docker Compose
+
+[server]
+# Porta em que o Martin vai rodar
+port = 3001
+# Bind para todas as interfaces (necessário em Docker)
+bind = "0.0.0.0"
+# Número de workers
+workers = 4
+
+[cache]
+# Cache em memória (em MB) - ajustar baseado em disponibilidade
+max_size = 512
+
+# Configuração de conexão com PostGIS
+[[data_sources]]
+# Nome da fonte de dados
+name = "postgis_car"
+# Tipo de conexão
+type = "postgis"
+# String de conexão com PostGIS (banco existente em localhost:5431)
+connection_string = "postgresql://postgres:postgres@host.docker.internal:5431/postgres"
+# Pool de conexões
+pool_size = 20
+max_overflow = 10
+# Timeout de conexão (segundos)
+connection_timeout = 30
+
+# Tabelas que serão servidas como tiles
+[[data_sources.tables]]
+# Nome da tabela
+name = "dm_car"
+# Schema da tabela
+schema = "dw"
+# Coluna de geometria
+geometry_column = "geom"
+# ID único para cada feature
+id_column = "id"
+# Buffer ao redor do tile (em pixels)
+buffer = 64
+# Clip geometries to tile boundaries
+clip_geometry = true
+# Quantize coordinates (para reduzir tamanho)
+quantize_coordinates = true
+# Extent do tile em coordenadas
+extent = 4096
+
+# Configurações de tile
+[tiles]
+# Formato de tile (mvt = Mapbox Vector Tiles)
+format = "mvt"
+# Compressão (gzip, brotli, ou nenhuma)
+compression = "gzip"
+
+# Configurações de CORS
+[cors]
+# Permitir requisições de qualquer origem
+allow_origin = "*"
+# Métodos HTTP permitidos
+allow_methods = ["GET", "HEAD", "OPTIONS"]
+# Headers permitidos
+allow_headers = ["Content-Type"]
+
+# Configurações de logging
+[logging]
+# Nível de log (trace, debug, info, warn, error)
+level = "info"
